@@ -37,6 +37,7 @@ pip install -r requirements.txt
 python manage.py makemigrations core
 python manage.py migrate
 python manage.py seed             # optional demo data
+python manage.py seed_demo_spaces # optional refresh of 19 fictional demo listings
 python manage.py createsuperuser  # optional, for /admin
 python manage.py runserver
 ```
@@ -61,6 +62,8 @@ After `python manage.py seed`, every demo user has the password `password123`:
 - `carol`, `dave` and `erin` are all at West Lake Hub right now, so they are friends
 - `frank` met `carol` at a Shanghai loft last month
 
+`seed_demo_spaces` can be rerun safely. It refreshes the four original seeded listings and creates or refreshes 15 additional clearly marked fictional listings (5 each in Hangzhou, Shanghai and Beijing), owned by the existing demo accounts. Their names, addresses and venue details are illustrative and do not identify operating locations. It does not edit users, bookings, ratings, or user-created spaces. Workspace type and demo markers are stored in the existing `amenities` field, and available seats are calculated from capacity and active bookings.
+
 ## Project structure
 
 ```
@@ -72,7 +75,8 @@ backend/
     serializers.py   model <-> JSON
     views.py         API endpoints
     urls.py
-    management/commands/seed.py   demo data
+    management/commands/seed.py   demo users and original demo data
+    management/commands/seed_demo_spaces.py  fictional multi-city listings
 frontend/
   src/
     api.js           fetch helper that adds the auth token

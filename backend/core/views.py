@@ -126,6 +126,11 @@ def space_list(request):
     city = request.query_params.get("city")
     if city:
         spaces = spaces.filter(city__iexact=city)
+    workspace_type = request.query_params.get("workspace_type")
+    if workspace_type:
+        spaces = spaces.filter(amenities__icontains=f"type: {workspace_type}")
+    if request.query_params.get("demo") == "1":
+        spaces = spaces.filter(amenities__icontains="demo: fictional listing")
     if request.query_params.get("mine") == "1":
         spaces = spaces.filter(owner=request.user)
 
