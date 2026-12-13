@@ -2,6 +2,7 @@
 
 Kept out of views.py so the rules are in one place and easy to read.
 """
+from django.contrib.auth.models import User
 from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
 
@@ -44,6 +45,8 @@ def get_friends(user):
                     "user": other.tenant,
                     "space": lease.space,
                     "current": current,
+                    "start_date": max(lease.start_date, other.start_date),
+                    "end_date": min(lease.end_date, other.end_date),
                 }
 
     return list(friends.values())
@@ -115,16 +118,48 @@ def recommend_spaces(user, limit=5):
 
 
 def recommend_people(user, limit=5):
-    """Rank friends by reputation + how many skills they share with the user."""
+    """Prefer new people with profile overlap; fall back to network contacts."""
     my_skills = set(user.profile.skill_list())
-    results = []
-    for friend in get_friends(user):
+    my_interests = {x.strip().lower() for x in user.profile.interests.split(",") if x.strip()}
+    friends = get_friends(user)
+    friend_ids = {friend["user"].id for friend in friends}
+
+    candidates = []
+    for other in User.objects.exclude(id=user.id).exclude(id__in=friend_ids).select_related("profile"):
+        shared = sorted(my_skills & set(other.profile.skill_list()))
+        interests = sorted(my_interests & {x.strip().lower() for x in other.profile.interests.split(",") if x.strip()})
+        if not shared and not interests:
+            continue
+        reasons = []
+        if shared: reasons.append("Shared skills: " + ", ".join(shared))
+        if interests: reasons.append("Shared interests: " + ", ".join(interests))
+        rep = user_reputation(other)
+        candidates.append({"user": other, "shared_skills": shared, "shared_interests": interests, "reasons": reasons, "reputation": rep})
+
+    # Prefer overlap across both profile fields, then more shared terms. Rating
+    # count only breaks ties between equally strong profile matches.
+    candidates.sort(key=lambda r: (
+        bool(r["shared_skills"] and r["shared_interests"]),
+        len(r["shared_skills"]) + len(r["shared_interests"]),
+        r["reputation"]["count"],
+    ), reverse=True)
+    if candidates:
+        return candidates[:limit]
+
+    # Keep useful recommendations available to users with no new profile
+    # matches, using actual shared booking context as the explanation.
+    fallback = []
+    for friend in friends:
         other = friend["user"]
         shared = sorted(my_skills & set(other.profile.skill_list()))
-        rep = user_reputation(other)
-        # simple score: average stars (0 if unrated) + 1 point per shared skill
-        score = (rep["average"] or 0) + len(shared)
-        results.append({"user": other, "shared_skills": shared, "reputation": rep, "score": score})
-
-    results.sort(key=lambda r: r["score"], reverse=True)
-    return results[:limit]
+        interests = sorted(my_interests & {x.strip().lower() for x in other.profile.interests.split(",") if x.strip()})
+        reasons = [f"Shared workspace: {friend['space'].title}"]
+        if shared: reasons.append("Shared skills: " + ", ".join(shared))
+        if interests: reasons.append("Shared interests: " + ", ".join(interests))
+        fallback.append({"user": other, "shared_skills": shared, "shared_interests": interests, "reasons": reasons, "reputation": user_reputation(other)})
+    fallback.sort(key=lambda r: (
+        bool(r["shared_skills"] and r["shared_interests"]),
+        len(r["shared_skills"]) + len(r["shared_interests"]),
+        r["reputation"]["count"],
+    ), reverse=True)
+    return fallback[:limit]
