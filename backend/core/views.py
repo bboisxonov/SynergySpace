@@ -259,6 +259,8 @@ def friends(request):
             "user": UserSerializer(f["user"]).data,
             "space": SpaceBriefSerializer(f["space"]).data,
             "current": f["current"],
+            "start_date": f["start_date"],
+            "end_date": f["end_date"],
             "reputation": social.user_reputation(f["user"]),
         })
     # people sharing a space right now go first
@@ -275,6 +277,8 @@ def recommendations(request):
         people.append({
             "user": UserBriefSerializer(p["user"]).data,
             "shared_skills": p["shared_skills"],
+            "shared_interests": p["shared_interests"],
+            "reasons": p["reasons"],
             "reputation": p["reputation"],
         })
     return Response({
