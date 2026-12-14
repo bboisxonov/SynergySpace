@@ -14,6 +14,7 @@ export default function SpaceForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(isEdit);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -22,7 +23,7 @@ export default function SpaceForm() {
       const values = {};
       for (const key of Object.keys(EMPTY)) values[key] = space[key];
       setForm(values);
-    });
+    }).catch((err) => setError(err.message)).finally(() => setLoading(false));
   }, [id]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -41,8 +42,10 @@ export default function SpaceForm() {
 
   return (
     <div className="narrow">
+      {loading && <p className="muted" role="status">Loading listing…</p>}
+      {error && isEdit && !form.title && <p className="error" role="alert">{error}</p>}
       <h1>{isEdit ? "Edit your space" : "List your space"}</h1>
-      <form className="form" onSubmit={handleSubmit}>
+      {!loading && !(error && isEdit && !form.title) && <form className="form" onSubmit={handleSubmit}>
         <label>
           Name
           <input name="title" value={form.title} onChange={handleChange} required />
@@ -77,7 +80,7 @@ export default function SpaceForm() {
         </label>
         {error && <p className="error">{error}</p>}
         <button className="btn">{isEdit ? "Save changes" : "List space"}</button>
-      </form>
+      </form>}
     </div>
   );
 }
