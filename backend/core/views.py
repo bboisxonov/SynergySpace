@@ -62,13 +62,12 @@ def logout(request):
 def me(request):
     user = request.user
     if request.method == "PUT":
+        profile_serializer = ProfileSerializer(user.profile, data=request.data, partial=True)
+        profile_serializer.is_valid(raise_exception=True)
         for field in ["first_name", "last_name", "email"]:
             if field in request.data:
                 setattr(user, field, request.data[field])
         user.save()
-
-        profile_serializer = ProfileSerializer(user.profile, data=request.data, partial=True)
-        profile_serializer.is_valid(raise_exception=True)
         profile_serializer.save()
 
     data = UserSerializer(user).data
@@ -185,6 +184,19 @@ def request_lease(request, pk):
 
     serializer = LeaseSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
+    start_date = serializer.validated_data["start_date"]
+    end_date = serializer.validated_data["end_date"]
+    overlapping = Lease.objects.filter(
+        space=space,
+        status=Lease.APPROVED,
+        start_date__lte=end_date,
+        end_date__gte=start_date,
+    ).count()
+    if overlapping >= space.capacity:
+        return Response({"detail": "The space has no seats available for those dates."}, status=status.HTTP_400_BAD_REQUEST)
+    if Lease.objects.filter(tenant=request.user, space=space, status__in=[Lease.PENDING, Lease.APPROVED],
+                            start_date__lte=end_date, end_date__gte=start_date).exists():
+        return Response({"detail": "You already have an overlapping request for this space."}, status=status.HTTP_400_BAD_REQUEST)
     lease = serializer.save(space=space, tenant=request.user)
     return Response(LeaseSerializer(lease).data, status=status.HTTP_201_CREATED)
 

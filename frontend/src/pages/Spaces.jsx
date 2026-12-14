@@ -7,11 +7,15 @@ import { WORKSPACE_TYPES } from "../data/spacePresentation";
 export default function Spaces() {
   const [searchParams] = useSearchParams();
   const [spaces, setSpaces] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ q: searchParams.get("q") || "", city: searchParams.get("city") || "", workspace_type: "", sort: "newest", mine: false });
   const [error, setError] = useState("");
 
   // reload the list every time a filter changes
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
     const params = new URLSearchParams({ sort: filters.sort });
     if (filters.q) params.set("q", filters.q);
     if (filters.city) params.set("city", filters.city);
@@ -19,8 +23,10 @@ export default function Spaces() {
     if (filters.mine) params.set("mine", "1");
 
     api(`/spaces/?${params}`)
-      .then(setSpaces)
-      .catch((err) => setError(err.message));
+      .then((data) => { if (active) setSpaces(data); })
+      .catch((err) => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [filters]);
 
   const update = (e) => {
@@ -75,7 +81,7 @@ export default function Spaces() {
 
         <div>
           {error && <p className="error">{error}</p>}
-          {spaces.length === 0 ? (
+          {loading ? <p className="muted" role="status">Loading spaces…</p> : error ? null : spaces.length === 0 ? (
             <p className="muted">No spaces match. Try another city or clear the search.</p>
           ) : (
             <>

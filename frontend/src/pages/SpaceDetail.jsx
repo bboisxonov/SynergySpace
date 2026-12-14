@@ -151,7 +151,7 @@ export default function SpaceDetail() {
 
       <section className={`detail-gallery ${gallery.length > 1 ? "detail-gallery-multi" : ""}`} aria-label="Illustrative workspace photo gallery">
         {gallery.map((image, index) => <figure className={`gallery-photo gallery-photo-${index + 1}`} key={image}>
-          <img src={image} alt={`Illustrative ${workspaceType || "coworking"} workspace view ${index + 1} for ${space.title}`} fetchPriority={index === 0 ? "high" : "auto"} loading={index === 0 ? "eager" : "lazy"} />
+          <img src={image} alt={`Illustrative ${workspaceType || "coworking"} workspace view ${index + 1} for ${space.title}`} fetchpriority={index === 0 ? "high" : "auto"} loading={index === 0 ? "eager" : "lazy"} />
         </figure>)}
         {isDemoSpace(space) && <span className="photo-disclaimer">Illustrative photography · not a verified venue photo</span>}
       </section>
