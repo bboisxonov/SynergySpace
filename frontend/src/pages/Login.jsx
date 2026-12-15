@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 
 export default function Login() {
   const { user, login } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -28,9 +29,12 @@ export default function Login() {
         Rent a coworking seat by the day. Everyone sharing the space with you
         shows up in your network automatically.
       </p>
+      {location.state?.registrationSuccess && (
+        <p className="notice" role="status">Account created successfully. Please log in.</p>
+      )}
       <form className="form" onSubmit={handleSubmit}>
         <label>
-          Username
+          Email or username
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
         </label>
         <label>

@@ -9,6 +9,65 @@ from .models import Lease, Space, UserRating
 from .social import get_friends, recommend_people
 
 
+class AuthenticationFlowTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.registration_data = {
+            "username": "new-member",
+            "password": "safe-password-123",
+            "email": "member@example.test",
+            "first_name": "New",
+        }
+
+    def test_registration_creates_account_without_authenticating_or_creating_token(self):
+        response = self.client.post("/api/auth/register/", self.registration_data, format="json")
+
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.data["token"])
+        self.assertNotIn("sessionid", response.cookies)
+        user = User.objects.get(username="new-member")
+        self.assertTrue(user.check_password(self.registration_data["password"]))
+        self.assertFalse(Token.objects.filter(user=user).exists())
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+
+    def test_manual_login_after_registration_still_authenticates(self):
+        self.client.post("/api/auth/register/", self.registration_data, format="json")
+
+        response = self.client.post("/api/auth/login/", {
+            "username": self.registration_data["username"],
+            "password": self.registration_data["password"],
+        }, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["token"])
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {response.data['token']}")
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+
+    def test_manual_login_accepts_registered_email(self):
+        self.client.post("/api/auth/register/", self.registration_data, format="json")
+
+        response = self.client.post("/api/auth/login/", {
+            "email": self.registration_data["email"],
+            "password": self.registration_data["password"],
+        }, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["token"])
+
+    def test_failed_registration_and_login_responses_remain_unchanged(self):
+        self.client.post("/api/auth/register/", self.registration_data, format="json")
+
+        duplicate = self.client.post("/api/auth/register/", self.registration_data, format="json")
+        failed_login = self.client.post("/api/auth/login/", {
+            "username": self.registration_data["username"],
+            "password": "wrong-password",
+        }, format="json")
+
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(failed_login.status_code, 400)
+        self.assertEqual(failed_login.data["detail"], "Wrong username or password.")
+
+
 class SocialNetworkTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user("owner", password="password123")

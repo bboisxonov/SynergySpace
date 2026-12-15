@@ -32,17 +32,22 @@ def register(request):
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
-    token = Token.objects.create(user=user)
-    return Response({"token": token.key, "user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+    return Response({"token": None, "user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def login(request):
+    identifier = request.data.get("username") or request.data.get("email")
+    password = request.data.get("password")
     user = authenticate(
-        username=request.data.get("username"),
-        password=request.data.get("password"),
+        username=identifier,
+        password=password,
     )
+    if user is None and identifier:
+        matching_email = User.objects.filter(email__iexact=identifier)
+        if matching_email.count() == 1:
+            user = authenticate(username=matching_email.first().username, password=password)
     if user is None:
         return Response({"detail": "Wrong username or password."}, status=status.HTTP_400_BAD_REQUEST)
     token, _ = Token.objects.get_or_create(user=user)

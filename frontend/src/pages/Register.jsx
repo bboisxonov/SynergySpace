@@ -17,7 +17,7 @@ export default function Register() {
     e.preventDefault();
     try {
       await register(form);
-      navigate("/profile"); // new users fill in their skills first
+      navigate("/login", { replace: true, state: { registrationSuccess: true } });
     } catch (err) {
       setError(err.message);
     }
